@@ -270,6 +270,6 @@ asyncio_mode = "auto"
 log_cli = true
 
 [tool.codespell]
-ignore-words-list = "hass,fro,ony"
+ignore-words-list = "hass,fro,ony,adresse,mot"
 skip = "./.*,*.csv,*.json,uv.lock,pyproject.toml"
 quiet-level = 2
