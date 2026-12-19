@@ -52,8 +52,5 @@
         "files.trimTrailingWhitespace": true
       }
     }
-  },
-  "mounts": [
-    "source=${env:HOME}/.claude,target=/home/vscode/.claude,type=bind,consistency=cached"
-  ]
+  }
 }
