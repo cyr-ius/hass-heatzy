@@ -1,6 +1,6 @@
 [project]
 name = "hass-heatzy"
-version = "6.7.0"
+version = "6.7.1"
 description = "Heatzy integration for Home Assistant"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -24,6 +24,12 @@ dev = [
 Homepage = "https://github.com/cyr-ius/hass-heatzy"
 Documentation = "https://github.com/cyr-ius/hass-heatzy"
 Issues = "https://github.com/cyr-ius/hass-heatzy/issues"
+
+[tool.uv]
+# homeassistant 2026.10.4 (pinned by pytest-homeassistant-custom-component)
+# requires pillow==12.3.0, which has known CVEs fixed in 13.0.0.
+# Dev/test only: remove once the test plugin pulls homeassistant >= 2026.12.
+override-dependencies = ["pillow>=13.0.0"]
 
 [tool.ruff]
 fix = true
@@ -270,6 +276,6 @@ asyncio_mode = "auto"
 log_cli = true
 
 [tool.codespell]
-ignore-words-list = "hass,fro,ony"
+ignore-words-list = "hass,fro,ony,adresse,mot"
 skip = "./.*,*.csv,*.json,uv.lock,pyproject.toml"
 quiet-level = 2

@@ -24,7 +24,10 @@ Decrire le plus clairement votre pbl et si cela marchait avant sur une version p
 
 <!--Please add the diagnostics file. This action runs all APIs and stores them in raw format. Sensitive data is hidden
 Ajouter le fichier de diagnostic (et c est pas optionnel)
-Activer au besoin le mode Debug ,faite quelques teste et soumette le fichier de debug. Ce fichier peut etre optionnel a l ouverture du pbl.-->
+Activer au besoin le mode Debug ,faite quelques teste et soumette le fichier de debug. Ce fichier peut etre optionnel a l ouverture du pbl.
+
+⚠️ Before attaching a debug log, remove any "token", "uid", e-mail address or password it may contain: anyone reading this public issue could use them to control your heaters.
+⚠️ Avant de joindre un fichier de debug, supprimez tout "token", "uid", adresse e-mail ou mot de passe qu'il pourrait contenir : n'importe qui lisant cette issue publique pourrait piloter vos radiateurs.-->
 
 **Screenshots**
 

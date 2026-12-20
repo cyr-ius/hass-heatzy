@@ -509,7 +509,7 @@ class HeatzyThermostat(HeatzyEntity, ClimateEntity):
             return True
         if derog_mode == PRESET_BOOST:
             minutes = self._get_number_value("boost") or DEFAULT_BOOST
-            await self._async_derog_mode(2, minutes)
+            await self._async_boost_mode(minutes)
             return True
         return False
 
@@ -518,8 +518,20 @@ class HeatzyThermostat(HeatzyEntity, ClimateEntity):
         await self._async_derog_mode(1, delay)
 
     async def _async_boost_mode(self, delay: int) -> None:
-        """Action heatzy.boost: comfort for delay minutes."""
-        await self._async_derog_mode(2, delay)
+        """Action heatzy.boost: comfort for delay minutes.
+
+        The module only starts the timer on derog_mode 2: the comfort mode must
+        be sent with it, as the Heatzy app does. The module restores the
+        previous mode by itself when the boost ends.
+        """
+        config: dict[str, Any] = {
+            CONF_ATTRS: {
+                CONF_MODE: self.entity_description.ha_to_heatzy_state[PRESET_COMFORT],
+                CONF_DEROG_MODE: 2,
+                CONF_DEROG_TIME: delay,
+            }
+        }
+        await self._handle_action(config)
 
     async def _async_presence_detection(self) -> None:
         """Presence detection derog."""
@@ -625,6 +637,8 @@ class Glowv1Thermostat(HeatzyThermostat):
         """Return hvac operation ie. heat, cool mode."""
         if self._attrs.get(CONF_ON_OFF) == 0:
             return HVACMode.OFF
+        if self._attrs.get(CONF_TIMER_SWITCH) == 1:
+            return HVACMode.AUTO
         if self._attrs.get(CONF_DEROG_MODE) == 1:
             return HVACMode.AUTO
 
@@ -647,13 +661,22 @@ class Glowv1Thermostat(HeatzyThermostat):
 
     async def async_turn_on(self) -> None:
         """Turn device on."""
-        config = {CONF_ATTRS: {CONF_ON_OFF: True, CONF_DEROG_MODE: 0}}
-        await self._handle_action(config)
+        await self._handle_action(self._on_off_config(True))
 
     async def async_turn_off(self) -> None:
         """Turn device off."""
-        config = {CONF_ATTRS: {CONF_ON_OFF: False, CONF_DEROG_MODE: 0}}
-        await self._handle_action(config)
+        await self._handle_action(self._on_off_config(False))
+
+    def _on_off_config(self, on_off: bool) -> dict[str, Any]:
+        """Leave the schedule and the derogations, then turn the device on or off.
+
+        The Inea runs its schedule with timer_switch: stop it too, else the
+        device stays in auto.
+        """
+        attrs: dict[str, Any] = {CONF_ON_OFF: on_off, CONF_DEROG_MODE: 0}
+        if self._attrs.get(CONF_TIMER_SWITCH) == 1:
+            attrs[CONF_TIMER_SWITCH] = 0
+        return {CONF_ATTRS: attrs}
 
     async def async_turn_auto(self) -> None:
         """Turn device off."""
