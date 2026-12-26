@@ -160,12 +160,12 @@
       "p7_data12": 85
     }
   },
-  "DEiP7Sv17MMqRahsjb0oCb": {
+  "PiloteSocTest000000001": {
     "protoc": 3,
     "ws_port": 8080,
     "port_s": 8883,
     "gw_did": null,
-    "host": "eum2m.gizwits.com",
+    "host": "**REDACTED**",
     "sleep_duration": 0,
     "port": 1883,
     "mcu_soft_version": "03030048",
@@ -184,9 +184,9 @@
     "dev_label": [],
     "wss_port": 8880,
     "remark": "range=10|isdelete=1|gid=0|groupname=|grouprange=0",
-    "did": "DEiP7Sv17MMqRahsjb0oCb",
-    "mac": "40f520382509",
-    "passcode": "TKECQDGVCC",
+    "did": "PiloteSocTest000000001",
+    "mac": "**REDACTED**",
+    "passcode": "**REDACTED**",
     "wifi_hard_version": "00ESP826",
     "is_low_power": false,
     "attrs": {
