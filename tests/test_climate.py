@@ -570,7 +570,7 @@ async def test_action_uses_given_delay(
 @pytest.mark.parametrize(
     ("entity_id", "did"),
     [
-        ("climate.test_pilote_v3", "DEiP7Sv17MMqRahsjb0oCb"),
+        ("climate.test_pilote_v3", "PiloteSocTest000000001"),
         ("climate.test_pilote_v4", "w5kwiwansHT0BlDiNQtzu7"),
         ("climate.test_pilote_pro", "6wHqU2TvH0YUUZVhdfLhi6"),
         ("climate.test_glow", "WRXYsodT9jmamVfRV8WFxy"),

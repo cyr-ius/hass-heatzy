@@ -4,10 +4,7 @@ from collections.abc import Generator
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    load_json_object_fixture,
-)
+from pytest_homeassistant.common import MockConfigEntry, load_json_object_fixture
 
 from custom_components.heatzy.const import (
     CONF_ATTRS,
@@ -26,11 +23,6 @@ from .const import MOCK_USER_INPUT
 MODE_AUTO = {CONF_ATTRS: {CONF_TIMER_SWITCH: 1, CONF_DEROG_MODE: 0, CONF_DEROG_TIME: 0}}
 MODE_ON = {CONF_ATTRS: {"mode": "cft"}}
 MODE_OFF = {CONF_ATTRS: {"mode": "stop"}}
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    """Enable custom integrations for hass."""
 
 
 @pytest.fixture(name="HeatzyClient")

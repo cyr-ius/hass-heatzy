@@ -4,7 +4,8 @@ import copy
 from unittest.mock import AsyncMock
 
 from heatzypy.exception import HeatzyException
-from pytest_homeassistant_custom_component.common import load_json_object_fixture
+import pytest
+from pytest_homeassistant.common import load_json_object_fixture
 
 from custom_components.heatzy.diagnostics import async_get_config_entry_diagnostics
 from homeassistant.config_entries import ConfigEntry
@@ -60,3 +61,12 @@ async def test_diagnostics_collects_errors(
     assert result["errors"] == ["bindings: down", "websocket devices: closed"]
     assert result["bindings"] is None
     assert result["devices"] is None
+
+
+@pytest.mark.parametrize("key", ["host", "mac", "passcode"])
+def test_devices_fixture_is_redacted(key: str) -> None:
+    """The repository is public: keep the identifiers of real modules out of it."""
+    devices = load_json_object_fixture("Devices.json")
+
+    assert devices
+    assert {device[key] for device in devices.values()} == {"**REDACTED**"}
