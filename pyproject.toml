@@ -16,20 +16,15 @@ lint = [
 dev = [
     {include-group = "lint"},
     "heatzypy",
-    "pytest-homeassistant-custom-component",
+    "pytest-homeassistant==2026.12.3",
     "async-upnp-client",
+    "pytest-cov>=7.1.0",
 ]
 
 [project.urls]
 Homepage = "https://github.com/cyr-ius/hass-heatzy"
 Documentation = "https://github.com/cyr-ius/hass-heatzy"
 Issues = "https://github.com/cyr-ius/hass-heatzy/issues"
-
-[tool.uv]
-# homeassistant 2026.10.4 (pinned by pytest-homeassistant-custom-component)
-# requires pillow==12.3.0, which has known CVEs fixed in 13.0.0.
-# Dev/test only: remove once the test plugin pulls homeassistant >= 2026.12.
-override-dependencies = ["pillow>=13.0.0"]
 
 [tool.ruff]
 fix = true
@@ -266,13 +261,19 @@ max-complexity = 25
 convention = "google"
 property-decorators = ["propcache.api.cached_property"]
 
+[tool.coverage.report]
+# Backport for Home Assistant < 2026.11, not executed with the tested version.
+exclude_also = ["if LEGACY_TEMPERATURE_API:"]
+
 [tool.pytest.ini_options]
 minversion = "7.0"
-addopts = "-ra --cov=custom_components --cov-report=term-missing --cov-fail-under=95"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx -ra --cov=custom_components --cov-report=term-missing --cov-fail-under=95"
 pythonpath = ["."]
 testpaths = ["tests/"]
 python_files = ["test_*.py"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 log_cli = true
 
 [tool.codespell]
