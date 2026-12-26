@@ -4,7 +4,7 @@ import copy
 from unittest.mock import AsyncMock
 
 from heatzypy.exception import HeatzyException
-from pytest_homeassistant_custom_component.common import load_json_object_fixture
+from pytest_homeassistant.common import load_json_object_fixture
 
 from custom_components.heatzy.diagnostics import async_get_config_entry_diagnostics
 from homeassistant.config_entries import ConfigEntry
