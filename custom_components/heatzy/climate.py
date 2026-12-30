@@ -688,10 +688,16 @@ class Glowv1Thermostat(HeatzyThermostat):
         if (temp_eco := kwargs.get(ATTR_TARGET_TEMP_LOW)) and (
             temp_cft := kwargs.get(ATTR_TARGET_TEMP_HIGH)
         ):
+            # The setpoint is split in two bytes (tenths = H * 256 + L): both must
+            # be sent, or a stale H byte shifts the setpoint by 25.6 °C.
+            cft_high, cft_low = divmod(round(temp_cft * 10), 256)
+            eco_high, eco_low = divmod(round(temp_eco * 10), 256)
             config = {
                 CONF_ATTRS: {
-                    CFT_TEMP_L: int(temp_cft * 10),
-                    ECO_TEMP_L: int(temp_eco * 10),
+                    CFT_TEMP_H: cft_high,
+                    CFT_TEMP_L: cft_low,
+                    ECO_TEMP_H: eco_high,
+                    ECO_TEMP_L: eco_low,
                 }
             }
 
@@ -839,8 +845,9 @@ class HeatzyPiloteProV1(HeatzyThermostat):
         ):
             config = {
                 CONF_ATTRS: {
-                    CONF_CFT_TEMP: int(temp_cft) * 10,
-                    CONF_ECO_TEMP: int(temp_eco) * 10,
+                    # Setpoints are in tenths of a degree: keep the 0.5 °C step.
+                    CONF_CFT_TEMP: round(temp_cft * 10),
+                    CONF_ECO_TEMP: round(temp_eco * 10),
                 }
             }
             await self._handle_action(config)

@@ -58,8 +58,7 @@ async def test_calibration(
     assert float(state.state) == 3
     assert "device_class" not in state.attributes
 
-    # Calibration is not exposed on Pilote Pro / Bloom
-    assert hass.states.get("number.test_pilote_pro_temperature_calibration") is None
+    # Calibration is not exposed on Bloom (unknown scale)
     assert hass.states.get("number.test_bloom_temperature_calibration") is None
 
     await hass.services.async_call(
@@ -77,6 +76,40 @@ async def test_calibration(
     await hass.async_block_till_done()
 
     assert float(hass.states.get(entity_id).state) == -2
+
+
+async def test_calibration_pilote_pro(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    HeatzyClient: AsyncMock,
+):
+    """Pilote Pro com_temp is in tenths of a degree, centred at 50."""
+    entity_id = "number.test_pilote_pro_temperature_calibration"
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    # Fixture com_temp = 50 -> no correction
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert float(state.state) == 0
+    assert state.attributes["step"] == 0.1
+
+    await hass.services.async_call(
+        Platform.NUMBER,
+        SERVICE_SET_VALUE,
+        {ATTR_ENTITY_ID: entity_id, ATTR_VALUE: -1.5},
+        blocking=True,
+    )
+    HeatzyClient.websocket.async_control_device.assert_awaited_with(
+        "6wHqU2TvH0YUUZVhdfLhi6", {"attrs": {"com_temp": 35}}
+    )
+
+    coordinator = config_entry.runtime_data
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    assert float(hass.states.get(entity_id).state) == -1.5
 
 
 async def test_number_restores_last_value(
