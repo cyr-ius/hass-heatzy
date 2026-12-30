@@ -1161,7 +1161,7 @@ wheels = [
 
 [[package]]
 name = "hass-heatzy"
-version = "6.8.0b1"
+version = "6.8.0b2"
 source = { virtual = "." }
 dependencies = [
     { name = "heatzypy" },
@@ -1186,7 +1186,7 @@ typing = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "heatzypy", specifier = "==2.7.0" }]
+requires-dist = [{ name = "heatzypy", specifier = "==2.7.1" }]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1234,15 +1234,15 @@ wheels = [
 
 [[package]]
 name = "heatzypy"
-version = "2.7.0"
+version = "2.7.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0d/12/d66d863e857a7e69120988ff6b842edf62b86a9a2b8425867c2f1a9695ae/heatzypy-2.7.0.tar.gz", hash = "sha256:087a228385388ae38dd13b5a191b3d112bf059634807ca174e643580e6887120", size = 98901, upload-time = "2026-12-30T11:35:02.967Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6e/8e/3bd6b478cc054fd093d8d7cc10d5b6b898d3a598b784abc32a81c2af1676/heatzypy-2.7.1.tar.gz", hash = "sha256:786f02b6dc7d92372f4b9bda110704642a36c7df79f2608cd0b0143bd1995081", size = 100780, upload-time = "2026-12-30T12:09:49.445Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/da/c2/45f628b1bbeb949fd06c57cb7516abd92bcb9401b4f621747026566772c0/heatzypy-2.7.0-py3-none-any.whl", hash = "sha256:3595170c7cb2d18de0da6c9d35b076d75d03379beaa44ecbe1ce8d1b55569f1e", size = 33084, upload-time = "2026-12-30T11:35:01.918Z" },
+    { url = "https://files.pythonhosted.org/packages/ed/2d/a76aa8389a0538b352714812c50812e2c9d2007ae2e37d60e38340a0bfd7/heatzypy-2.7.1-py3-none-any.whl", hash = "sha256:7d91c60d4bee2ab9053bb9c61f3a338bd9a0b7a9a364ceb9236006e5b1ea2f82", size = 35075, upload-time = "2026-12-30T12:09:48.209Z" },
 ]
 
 [[package]]
