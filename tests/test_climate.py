@@ -380,6 +380,71 @@ async def test_set_temperature(
 
 
 @pytest.mark.parametrize(
+    ("entity_id", "did", "attrs", "low", "high"),
+    [
+        (
+            # Above 25.5 °C the high byte must be set, and reset below it.
+            "climate.test_glow",
+            "WRXYsodT9jmamVfRV8WFxy",
+            {"cft_tempH": 1, "cft_tempL": 9, "eco_tempH": 0, "eco_tempL": 175},
+            17.5,
+            26.5,
+        ),
+        (
+            "climate.test_onyx",
+            "9CcWqEuIrfQTysYKpGB7uQ",
+            {"cft_tempH": 0, "cft_tempL": 205, "eco_tempH": 0, "eco_tempL": 160},
+            16,
+            20.5,
+        ),
+        (
+            # Half degrees must not be truncated.
+            "climate.test_pilote_pro",
+            "6wHqU2TvH0YUUZVhdfLhi6",
+            {"cft_temp": 195, "eco_temp": 165},
+            16.5,
+            19.5,
+        ),
+    ],
+)
+async def test_set_temperature_payload(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    HeatzyClient: AsyncMock,
+    entity_id: str,
+    did: str,
+    attrs: dict[str, int],
+    low: float,
+    high: float,
+):
+    """Setpoints are sent in tenths, split in two bytes on the Glow family."""
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        CLIM_DOMAIN,
+        SERVICE_SET_TEMPERATURE,
+        {
+            ATTR_ENTITY_ID: entity_id,
+            ATTR_TARGET_TEMP_LOW: low,
+            ATTR_TARGET_TEMP_HIGH: high,
+        },
+        blocking=True,
+    )
+    HeatzyClient.websocket.async_control_device.assert_awaited_with(
+        did, {"attrs": attrs}
+    )
+
+    coordinator = config_entry.runtime_data
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    state = hass.states.get(entity_id)
+    assert state.attributes[ATTR_TARGET_TEMP_LOW] == low
+    assert state.attributes[ATTR_TARGET_TEMP_HIGH] == high
+
+
+@pytest.mark.parametrize(
     "entity_id",
     [
         "climate.test_bloom",
