@@ -25,6 +25,7 @@ from . import HeatzyConfigEntry, HeatzyDataUpdateCoordinator
 from .const import (
     ALL,
     CALIBRATION_PRODUCTS,
+    CALIBRATION_TENTHS_PRODUCTS,
     CONF_ATTRS,
     CONF_COM_TEMP,
     CONF_PRODUCT_KEY,
@@ -43,6 +44,10 @@ class HeatzyNumberEntityDescription(NumberEntityDescription):
     attr: str
     products: list[str]
     cls: Callable[..., Any] = lambda *args: HeatzyNumber(*args)
+    # Calibration only: raw com_temp value meaning "no correction", and raw
+    # units per degree Celsius.
+    calibration_center: int = 5
+    calibration_scale: int = 1
 
 
 NUMBER_TYPES: Final[tuple[HeatzyNumberEntityDescription, ...]] = (
@@ -81,6 +86,20 @@ NUMBER_TYPES: Final[tuple[HeatzyNumberEntityDescription, ...]] = (
         native_max_value=5,
         attr=CONF_COM_TEMP,
         cls=lambda *args: HeatzyCalibrationNumber(*args),
+    ),
+    HeatzyNumberEntityDescription(
+        key="calibration",
+        translation_key="calibration",
+        products=CALIBRATION_TENTHS_PRODUCTS,
+        entity_category=EntityCategory.CONFIG,
+        native_step=0.1,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        native_min_value=-5,
+        native_max_value=5,
+        attr=CONF_COM_TEMP,
+        cls=lambda *args: HeatzyCalibrationNumber(*args),
+        calibration_center=50,
+        calibration_scale=10,
     ),
 )
 
@@ -142,15 +161,25 @@ class HeatzyCalibrationNumber(HeatzyEntity, NumberEntity):
 
     Glow family: com_temp is an int 0..10 in whole degrees, centred at 5:
     0 = -5 C, 5 = 0 C (no correction), 10 = +5 C.
+    Pilote Pro: com_temp is an int 0..100 in tenths of a degree, centred at 50.
     """
+
+    entity_description: HeatzyNumberEntityDescription
 
     @property
     def native_value(self) -> float | None:
         """Return the current calibration offset in degrees Celsius."""
         raw = self._attrs.get(self.entity_description.attr)
-        return None if raw is None else raw - 5
+        if raw is None:
+            return None
+        description = self.entity_description
+        return (raw - description.calibration_center) / description.calibration_scale
 
     async def async_set_native_value(self, value: float) -> None:
         """Push the new calibration offset to the device."""
-        raw = round(value) + 5
-        await self._handle_action({CONF_ATTRS: {self.entity_description.attr: raw}})
+        description = self.entity_description
+        raw = (
+            round(value * description.calibration_scale)
+            + description.calibration_center
+        )
+        await self._handle_action({CONF_ATTRS: {description.attr: raw}})

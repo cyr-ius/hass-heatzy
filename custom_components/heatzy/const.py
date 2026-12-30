@@ -71,8 +71,11 @@ ALL = PILOTE_V1 + ALL_WO_V1
 
 # Devices with a room temperature sensor; expose com_temp sensor calibration.
 # Glow family stores com_temp 0..10 (whole degrees, centred at 5): offset = raw - 5.
-# Bloom/Pilote Pro appear to use a different scale and need separate verification.
 CALIBRATION_PRODUCTS = GLOW
+# Pilote Pro stores com_temp 0..100 in tenths of a degree, centred at 50
+# (Heatzy product documentation): offset = (raw - 50) / 10.
+# Bloom uses an unknown scale and needs separate verification.
+CALIBRATION_TENTHS_PRODUCTS = PILOTE_PRO_V1
 
 # -- Not integrated --
 # FLAM "f71ee820660f4f358db8b8a474689726"
