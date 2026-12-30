@@ -1,12 +1,12 @@
 [project]
 name = "hass-heatzy"
-version = "6.8.0-beta1"
+version = "6.8.0-beta2"
 description = "Heatzy integration for Home Assistant"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.14.2"
 authors = [{ name = "cyr-ius", email = "cyr-ius@ipocus.net" }]
-dependencies = ["heatzypy==2.7.0"]
+dependencies = ["heatzypy==2.7.1"]
 
 [dependency-groups]
 lint = [
