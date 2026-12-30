@@ -21,7 +21,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import HeatzyConfigEntry, HeatzyDataUpdateCoordinator
+from . import HeatzyConfigEntry
 from .const import (
     ALL,
     CALIBRATION_PRODUCTS,
@@ -31,6 +31,7 @@ from .const import (
     CONF_PRODUCT_KEY,
     PRESET_VACATION,
 )
+from .coordinator import HeatzyDataUpdateCoordinator
 from .entity import HeatzyEntity, async_setup_device_entities
 
 # Data comes from the coordinator; actions are not limited.
@@ -111,7 +112,9 @@ async def async_setup_entry(
 ) -> None:
     """Set up the number entities of each module."""
 
-    def build(coordinator, did: str, device: dict[str, Any]) -> list[NumberEntity]:
+    def build(
+        coordinator: HeatzyDataUpdateCoordinator, did: str, device: dict[str, Any]
+    ) -> list[NumberEntity]:
         product_key = device.get(CONF_PRODUCT_KEY)
         return [
             description.cls(coordinator, description, did)
@@ -125,6 +128,8 @@ async def async_setup_entry(
 class HeatzyNumber(HeatzyEntity, RestoreNumber):
     """Number entity."""
 
+    entity_description: HeatzyNumberEntityDescription
+
     def __init__(
         self,
         coordinator: HeatzyDataUpdateCoordinator,
@@ -133,7 +138,7 @@ class HeatzyNumber(HeatzyEntity, RestoreNumber):
     ) -> None:
         """Initialize."""
         super().__init__(coordinator, description, did)
-        self._resolve_state = 1
+        self._resolve_state: float | None = 1
 
     @property
     def native_value(self) -> float | None:
@@ -173,7 +178,9 @@ class HeatzyCalibrationNumber(HeatzyEntity, NumberEntity):
         if raw is None:
             return None
         description = self.entity_description
-        return (raw - description.calibration_center) / description.calibration_scale
+        return (
+            float(raw) - description.calibration_center
+        ) / description.calibration_scale
 
     async def async_set_native_value(self, value: float) -> None:
         """Push the new calibration offset to the device."""

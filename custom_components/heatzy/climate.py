@@ -29,7 +29,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import HeatzyConfigEntry, HeatzyDataUpdateCoordinator
+from . import HeatzyConfigEntry
 from .const import (
     BLOOM,
     CFT_TEMP_H,
@@ -66,6 +66,7 @@ from .const import (
     PRESET_COMFORT_2,
     PRESET_VACATION,
 )
+from .coordinator import HeatzyDataUpdateCoordinator
 from .entity import HeatzyEntity, async_setup_device_entities
 
 # Data comes from the coordinator; actions are not limited.
@@ -322,7 +323,9 @@ async def async_setup_entry(
 ) -> None:
     """Set up the climate entity of each module."""
 
-    def build(coordinator, did: str, device: dict[str, Any]) -> list[HeatzyThermostat]:
+    def build(
+        coordinator: HeatzyDataUpdateCoordinator, did: str, device: dict[str, Any]
+    ) -> list[HeatzyThermostat]:
         product_key = device.get(CONF_PRODUCT_KEY)
         return [
             description.fn(coordinator, description, did)
@@ -501,7 +504,7 @@ class HeatzyThermostat(HeatzyEntity, ClimateEntity):
                 }
             )
 
-    async def _async_derog_mode_action(self, derog_mode) -> bool:
+    async def _async_derog_mode_action(self, derog_mode: str) -> bool:
         """Start the vacation or boost derogation chosen as preset."""
         if derog_mode == PRESET_VACATION:
             days = self._get_number_value("vacation") or DEFAULT_VACATION
@@ -536,6 +539,11 @@ class HeatzyThermostat(HeatzyEntity, ClimateEntity):
     async def _async_presence_detection(self) -> None:
         """Presence detection derog."""
         return await self._async_derog_mode(3)
+
+    def _attr_float(self, key: str | None) -> float | None:
+        """Return a data point of the module as a float, None when missing."""
+        value = self._attrs.get(key) if key else None
+        return None if value is None else float(value)
 
     def _get_number_value(self, key: str) -> int | None:
         """Return the duration set in the number entity of this module."""
@@ -595,7 +603,7 @@ class Glowv1Thermostat(HeatzyThermostat):
     @property
     def native_current_temperature(self) -> float:
         """Return current temperature."""
-        return self._attrs.get(self.entity_description.attr_cur_temp, 0) / 10
+        return float(self._attrs.get(self.entity_description.attr_cur_temp, 0)) / 10
 
     @property
     def native_target_temperature_high(self) -> float:
@@ -607,7 +615,7 @@ class Glowv1Thermostat(HeatzyThermostat):
             cft_temp_h = 0
             cft_temp_l = FROST_TEMP * 10
 
-        return (cft_temp_l + (cft_temp_h * 256)) / 10
+        return float(cft_temp_l + (cft_temp_h * 256)) / 10
 
     @property
     def native_target_temperature_low(self) -> float:
@@ -619,7 +627,7 @@ class Glowv1Thermostat(HeatzyThermostat):
             eco_temp_h = 0
             eco_temp_l = FROST_TEMP * 10
 
-        return (eco_temp_l + (eco_temp_h * 256)) / 10
+        return float(eco_temp_l + (eco_temp_h * 256)) / 10
 
     @property
     def hvac_action(self) -> HVACAction:
@@ -720,19 +728,19 @@ class Bloomv1Thermostat(HeatzyThermostat):
     """Bloom."""
 
     @property
-    def native_current_temperature(self) -> float:
+    def native_current_temperature(self) -> float | None:
         """Return current temperature."""
-        return self._attrs.get(self.entity_description.attr_cur_temp)
+        return self._attr_float(self.entity_description.attr_cur_temp)
 
     @property
-    def native_target_temperature_high(self) -> float:
+    def native_target_temperature_high(self) -> float | None:
         """Return comfort temperature."""
-        return self._attrs.get(self.entity_description.attr_temp_high)
+        return self._attr_float(self.entity_description.attr_temp_high)
 
     @property
-    def native_target_temperature_low(self) -> float:
+    def native_target_temperature_low(self) -> float | None:
         """Return echo temperature."""
-        return self._attrs.get(self.entity_description.attr_temp_low)
+        return self._attr_float(self.entity_description.attr_temp_low)
 
     @property
     def native_target_temperature(self) -> float | None:
@@ -763,24 +771,24 @@ class HeatzyPiloteProV1(HeatzyThermostat):
     """Heatzy Pilote Pro."""
 
     @property
-    def current_humidity(self) -> float:
+    def current_humidity(self) -> float | None:
         """Return current humidity."""
-        return self._attrs.get(CONF_HUMIDITY)
+        return self._attr_float(CONF_HUMIDITY)
 
     @property
     def native_current_temperature(self) -> float:
         """Return current temperature."""
-        return self._attrs.get(self.entity_description.attr_cur_temp, 0) / 10
+        return float(self._attrs.get(self.entity_description.attr_cur_temp, 0)) / 10
 
     @property
     def native_target_temperature_high(self) -> float:
         """Return comfort temperature."""
-        return self._attrs.get(self.entity_description.attr_temp_high, 0) / 10
+        return float(self._attrs.get(self.entity_description.attr_temp_high, 0)) / 10
 
     @property
     def native_target_temperature_low(self) -> float:
         """Return echo temperature."""
-        return self._attrs.get(self.entity_description.attr_temp_low, 0) / 10
+        return float(self._attrs.get(self.entity_description.attr_temp_low, 0)) / 10
 
     @property
     def native_target_temperature(self) -> float | None:

@@ -13,8 +13,12 @@ lint = [
     "prek",
     "ruff==0.16.2",
 ]
+typing = [
+    "mypy==2.5.0",
+]
 dev = [
     {include-group = "lint"},
+    {include-group = "typing"},
     "heatzypy",
     "pytest-homeassistant==2026.12.3",
     "async-upnp-client",
@@ -25,6 +29,23 @@ dev = [
 Homepage = "https://github.com/cyr-ius/hass-heatzy"
 Documentation = "https://github.com/cyr-ius/hass-heatzy"
 Issues = "https://github.com/cyr-ius/hass-heatzy/issues"
+
+[tool.mypy]
+# Same strictness as the integrations listed in .strict-typing of Home
+# Assistant core (strict-typing quality rule).
+python_version = "3.14"
+files = ["custom_components/heatzy"]
+strict = true
+warn_unreachable = true
+# Backport of the native_* temperature API for Home Assistant < 2026.11:
+# mypy checks against the current Home Assistant, which has it.
+always_false = ["LEGACY_TEMPERATURE_API"]
+enable_error_code = [
+    "deprecated",
+    "ignore-without-code",
+    "redundant-self",
+    "truthy-iterable",
+]
 
 [tool.ruff]
 fix = true

@@ -21,6 +21,7 @@ from .const import (
     CONF_PRODUCT_KEY,
     PILOTE_PRO_V1,
 )
+from .coordinator import HeatzyDataUpdateCoordinator
 from .entity import HeatzyEntity, async_setup_device_entities
 
 # Data comes from the coordinator; actions are not limited.
@@ -33,7 +34,7 @@ class HeatzyBinarySensorEntityDescription(BinarySensorEntityDescription):
 
     # None means the sensor applies to every product.
     products: list[str] | None
-    value_fn: Callable[..., Any]
+    value_fn: Callable[[dict[str, Any]], bool]
     cls: Callable[..., Any] = lambda *args: HeatzyBinarySensor(*args)
 
 
@@ -68,7 +69,7 @@ async def async_setup_entry(
     """Set up the binary sensors of each module."""
 
     def build(
-        coordinator, did: str, device: dict[str, Any]
+        coordinator: HeatzyDataUpdateCoordinator, did: str, device: dict[str, Any]
     ) -> list[HeatzyBinarySensor]:
         product_key = device.get(CONF_PRODUCT_KEY)
         return [
