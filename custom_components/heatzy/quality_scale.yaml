@@ -76,6 +76,4 @@ rules:
   # Platinum
   async-dependency: done
   inject-websession: done
-  strict-typing:
-    status: todo
-    comment: Needs mypy strict here and a typed heatzypy (py.typed).
+  strict-typing: done

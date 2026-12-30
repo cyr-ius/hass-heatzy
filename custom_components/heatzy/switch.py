@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import HeatzyConfigEntry
@@ -24,6 +24,7 @@ from .const import (
     PILOTE_V3,
     PILOTE_V4,
 )
+from .coordinator import HeatzyDataUpdateCoordinator
 from .entity import HeatzyEntity, async_setup_device_entities
 
 # Data comes from the coordinator; actions are not limited.
@@ -36,7 +37,7 @@ class HeatzySwitchEntityDescription(SwitchEntityDescription):
 
     attr: str
     products: list[str]
-    value_fn: Callable[..., Any]
+    value_fn: Callable[[dict[str, Any]], bool]
     cls: Callable[..., Any] = lambda *args: HeatzySwitch(*args)
 
 
@@ -84,7 +85,9 @@ async def async_setup_entry(
 ) -> None:
     """Set up the switches of each module."""
 
-    def build(coordinator, did: str, device: dict[str, Any]) -> list[HeatzySwitch]:
+    def build(
+        coordinator: HeatzyDataUpdateCoordinator, did: str, device: dict[str, Any]
+    ) -> list[HeatzySwitch]:
         product_key = device.get(CONF_PRODUCT_KEY)
         return [
             description.cls(coordinator, description, did)

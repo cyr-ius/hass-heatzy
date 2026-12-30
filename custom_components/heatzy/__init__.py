@@ -41,7 +41,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: HeatzyConfigEntry) -> b
     return unload_ok
 
 
-async def _async_update_listener(hass: HomeAssistant, entry: HeatzyConfigEntry):
+async def _async_update_listener(hass: HomeAssistant, entry: HeatzyConfigEntry) -> None:
     """Reload if change option."""
     await hass.config_entries.async_reload(entry.entry_id)
 
