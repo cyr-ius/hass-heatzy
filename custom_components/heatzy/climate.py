@@ -74,9 +74,6 @@ PARALLEL_UPDATES = 0
 
 _LOGGER = logging.getLogger(__name__)
 
-# Home Assistant < 2026.11 does not provide the native_* temperature API
-LEGACY_TEMPERATURE_API = not hasattr(ClimateEntity, "native_current_temperature")
-
 # Pilot-wire orders for which the heater driven by a Pilote Pro does not heat
 PILOTE_PRO_IDLE_SIGNALS = ("fro", "stop", "off")
 
@@ -340,7 +337,6 @@ class HeatzyThermostat(HeatzyEntity, ClimateEntity):
     """Heatzy climate."""
 
     _attr_name = None
-    _enable_turn_on_off_backwards_compatibility = False
     entity_description: HeatzyClimateEntityDescription
 
     def __init__(
@@ -356,55 +352,6 @@ class HeatzyThermostat(HeatzyEntity, ClimateEntity):
         self._attr_supported_features = description.supported_features
         self._attr_preset_modes = description.preset_modes
         self._attr_hvac_modes = description.hvac_modes
-
-    if LEGACY_TEMPERATURE_API:
-        # Backport of the native_* temperature API for Home Assistant < 2026.11.
-        # Newer versions provide it in ClimateEntity and deprecate the old names.
-
-        @property
-        def native_current_temperature(self) -> float | None:
-            """Return the current temperature in the native unit."""
-            return None
-
-        @property
-        def native_target_temperature(self) -> float | None:
-            """Return the target temperature in the native unit."""
-            return None
-
-        @property
-        def native_target_temperature_high(self) -> float | None:
-            """Return the highbound target temperature in the native unit."""
-            return None
-
-        @property
-        def native_target_temperature_low(self) -> float | None:
-            """Return the lowbound target temperature in the native unit."""
-            return None
-
-        @property
-        def temperature_unit(self) -> str:
-            """Return the unit of measurement."""
-            return self._attr_native_temperature_unit
-
-        @property
-        def current_temperature(self) -> float | None:
-            """Return the current temperature."""
-            return self.native_current_temperature
-
-        @property
-        def target_temperature(self) -> float | None:
-            """Return the target temperature."""
-            return self.native_target_temperature
-
-        @property
-        def target_temperature_high(self) -> float | None:
-            """Return the highbound target temperature."""
-            return self.native_target_temperature_high
-
-        @property
-        def target_temperature_low(self) -> float | None:
-            """Return the lowbound target temperature."""
-            return self.native_target_temperature_low
 
     @property
     def hvac_action(self) -> HVACAction | None:
