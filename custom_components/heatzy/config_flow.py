@@ -1,17 +1,11 @@
 """Config flow to configure Heatzy."""
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from heatzypy import HeatzyClient
 from heatzypy.exception import AuthenticationFailed, HeatzyException, HttpRequestFailed
-
-if TYPE_CHECKING:
-    # Home Assistant 2026.12 types forms with probatio and aliases voluptuous
-    # to it at runtime; voluptuous is kept for older versions.
-    import probatio as vol
-else:
-    import voluptuous as vol
+import probatio as vol
 
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME

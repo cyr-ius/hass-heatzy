@@ -37,9 +37,6 @@ python_version = "3.14"
 files = ["custom_components/heatzy"]
 strict = true
 warn_unreachable = true
-# Backport of the native_* temperature API for Home Assistant < 2026.11:
-# mypy checks against the current Home Assistant, which has it.
-always_false = ["LEGACY_TEMPERATURE_API"]
 enable_error_code = [
     "deprecated",
     "ignore-without-code",
@@ -281,10 +278,6 @@ max-complexity = 25
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 property-decorators = ["propcache.api.cached_property"]
-
-[tool.coverage.report]
-# Backport for Home Assistant < 2026.11, not executed with the tested version.
-exclude_also = ["if LEGACY_TEMPERATURE_API:"]
 
 [tool.pytest.ini_options]
 minversion = "7.0"

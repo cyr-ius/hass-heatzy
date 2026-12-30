@@ -3,8 +3,8 @@
 import copy
 from unittest.mock import AsyncMock
 
+import probatio as vol
 import pytest
-import voluptuous as vol
 
 from custom_components.heatzy.const import (
     CONF_ATTRS,
