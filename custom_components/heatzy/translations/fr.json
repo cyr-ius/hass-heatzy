@@ -117,6 +117,12 @@
     },
     "invalid_auth": {
       "message": "Le mot de passe du compte Heatzy a été refusé."
+    },
+    "eco_out_of_range": {
+      "message": "La consigne éco de {value} °C est hors de la plage acceptée par l'appareil ({min} à {max} °C)."
+    },
+    "comfort_out_of_range": {
+      "message": "La consigne confort de {value} °C est hors de la plage acceptée par l'appareil ({min} à {max} °C)."
     }
   }
 }

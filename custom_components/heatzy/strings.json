@@ -113,6 +113,12 @@
     },
     "invalid_auth": {
       "message": "The Heatzy account password was refused."
+    },
+    "eco_out_of_range": {
+      "message": "The eco setpoint of {value} °C is outside the range the device accepts ({min} to {max} °C)."
+    },
+    "comfort_out_of_range": {
+      "message": "The comfort setpoint of {value} °C is outside the range the device accepts ({min} to {max} °C)."
     }
   }
 }

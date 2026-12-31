@@ -3,11 +3,14 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
 import logging
+import math
 from typing import Any, ClassVar
 
 from homeassistant.components.climate import (
     ATTR_TARGET_TEMP_HIGH,
     ATTR_TARGET_TEMP_LOW,
+    DEFAULT_MAX_TEMP,
+    DEFAULT_MIN_TEMP,
     PRESET_AWAY,
     PRESET_BOOST,
     PRESET_COMFORT,
@@ -26,6 +29,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -48,6 +52,7 @@ from .const import (
     CONF_ON_OFF,
     CONF_PRODUCT_KEY,
     CONF_TIMER_SWITCH,
+    CUR_TEMP_H,
     CUR_TEMP_L,
     DEFAULT_BOOST,
     DEFAULT_VACATION,
@@ -102,6 +107,9 @@ class HeatzyClimateEntityDescription(ClimateEntityDescription):
         | ClimateEntityFeature.TURN_OFF
     )
     target_temperature_step: float | int | None = None
+    # Allowed (min, max) setpoints in °C, from the Heatzy heatzy-local codecs.
+    comfort_range: tuple[float, float] | None = None
+    eco_range: tuple[float, float] | None = None
     temperature_unit = UnitOfTemperature.CELSIUS
 
 
@@ -225,6 +233,8 @@ CLIMATE_TYPES = (
         attr_eco_temp_high=ECO_TEMP_H,
         attr_eco_temp_low=ECO_TEMP_L,
         target_temperature_step=0.1,
+        comfort_range=(15, 30),
+        eco_range=(10, 19),
     ),
     HeatzyClimateEntityDescription(
         key="bloom",
@@ -309,6 +319,8 @@ CLIMATE_TYPES = (
         attr_temp_high=CONF_CFT_TEMP,
         attr_temp_low=CONF_ECO_TEMP,
         target_temperature_step=0.5,
+        comfort_range=(15, 30),
+        eco_range=(10, 19),
     ),
 )
 
@@ -350,8 +362,35 @@ class HeatzyThermostat(HeatzyEntity, ClimateEntity):
         self._attr_unique_id = did
         self._attr_native_temperature_unit = description.temperature_unit
         self._attr_supported_features = description.supported_features
+        self._setpoint_ranges: (
+            tuple[tuple[float, float], tuple[float, float]] | None
+        ) = None
+        if description.eco_range and description.comfort_range:
+            self._setpoint_ranges = (description.eco_range, description.comfort_range)
+            self._attr_min_temp = description.eco_range[0]
+            self._attr_max_temp = description.comfort_range[1]
         self._attr_preset_modes = description.preset_modes
         self._attr_hvac_modes = description.hvac_modes
+
+    def _check_setpoints(self, temp_eco: float, temp_cft: float) -> None:
+        """Refuse setpoints the device does not accept."""
+        if self._setpoint_ranges is None:
+            return
+        eco_range, comfort_range = self._setpoint_ranges
+        for key, value, bounds in (
+            ("eco_out_of_range", temp_eco, eco_range),
+            ("comfort_out_of_range", temp_cft, comfort_range),
+        ):
+            if not bounds[0] <= value <= bounds[1]:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key=key,
+                    translation_placeholders={
+                        "value": str(value),
+                        "min": str(bounds[0]),
+                        "max": str(bounds[1]),
+                    },
+                )
 
     @property
     def hvac_action(self) -> HVACAction | None:
@@ -547,9 +586,53 @@ class Glowv1Thermostat(HeatzyThermostat):
             return self._CUR_MODE_NUM.get(cur_mode)
         return super().preset_mode
 
+    def __init__(
+        self,
+        coordinator: HeatzyDataUpdateCoordinator,
+        description: HeatzyClimateEntityDescription,
+        did: str,
+    ) -> None:
+        """Init."""
+        super().__init__(coordinator, description, did)
+        # The Heatzy heatzy-local codec (glow_shine) only covers Glow BLU and
+        # Shine BLU: its byte encoding and setpoint ranges are not confirmed on
+        # the Wi-Fi models (Glow Simple, Onyx, Inea), which keep the former one.
+        self._blu = self._device.get(CONF_PRODUCT_KEY) in GLOW_BLU
+        if self._blu:
+            # Away and vacation report FROST_TEMP: keep it inside the slider.
+            self._attr_min_temp = FROST_TEMP
+        else:
+            self._setpoint_ranges = None
+            self._attr_min_temp = DEFAULT_MIN_TEMP
+            self._attr_max_temp = DEFAULT_MAX_TEMP
+
+    def _decode_temp(self, high: int, low: int) -> float:
+        """Join the two temperature bytes into °C.
+
+        BLU (Heatzy codec): tenths = H * 100 + L, H being set above 255 tenths.
+        Wi-Fi: tenths = H * 256 + L.
+        """
+        return float(low + high * (100 if self._blu else 256)) / 10
+
+    def _encode_temp(self, temp: float) -> tuple[int, int]:
+        """Split a temperature in °C into the (H, L) bytes."""
+        tenths = math.floor(temp * 10 + 0.5)
+        if not self._blu:
+            return divmod(tenths, 256)
+        high = int(tenths > 255)
+        return high, tenths - high * 100
+
+    def _stored_temp(self, attr_high: str, attr_low: str) -> float:
+        """Return a setpoint as stored on the device."""
+        return self._decode_temp(
+            self._attrs.get(attr_high, 0), self._attrs.get(attr_low, 0)
+        )
+
     @property
     def native_current_temperature(self) -> float:
         """Return current temperature."""
+        if self._blu:
+            return self._stored_temp(CUR_TEMP_H, CUR_TEMP_L)
         return float(self._attrs.get(self.entity_description.attr_cur_temp, 0)) / 10
 
     @property
@@ -562,7 +645,7 @@ class Glowv1Thermostat(HeatzyThermostat):
             cft_temp_h = 0
             cft_temp_l = FROST_TEMP * 10
 
-        return float(cft_temp_l + (cft_temp_h * 256)) / 10
+        return self._decode_temp(cft_temp_h, cft_temp_l)
 
     @property
     def native_target_temperature_low(self) -> float:
@@ -574,7 +657,7 @@ class Glowv1Thermostat(HeatzyThermostat):
             eco_temp_h = 0
             eco_temp_l = FROST_TEMP * 10
 
-        return float(eco_temp_l + (eco_temp_h * 256)) / 10
+        return self._decode_temp(eco_temp_h, eco_temp_l)
 
     @property
     def hvac_action(self) -> HVACAction:
@@ -643,10 +726,18 @@ class Glowv1Thermostat(HeatzyThermostat):
         if (temp_eco := kwargs.get(ATTR_TARGET_TEMP_LOW)) and (
             temp_cft := kwargs.get(ATTR_TARGET_TEMP_HIGH)
         ):
-            # The setpoint is split in two bytes (tenths = H * 256 + L): both must
-            # be sent, or a stale H byte shifts the setpoint by 25.6 °C.
-            cft_high, cft_low = divmod(round(temp_cft * 10), 256)
-            eco_high, eco_low = divmod(round(temp_eco * 10), 256)
+            if self.preset_mode in {PRESET_AWAY, PRESET_VACATION}:
+                # The frost value shown in these presets is not a setpoint: when
+                # it comes back unchanged, keep the one stored on the device.
+                if temp_eco == FROST_TEMP:
+                    temp_eco = self._stored_temp(ECO_TEMP_H, ECO_TEMP_L)
+                if temp_cft == FROST_TEMP:
+                    temp_cft = self._stored_temp(CFT_TEMP_H, CFT_TEMP_L)
+            self._check_setpoints(temp_eco, temp_cft)
+            # The setpoint is split in two bytes: both must be sent, or a stale
+            # H byte shifts the setpoint.
+            cft_high, cft_low = self._encode_temp(temp_cft)
+            eco_high, eco_low = self._encode_temp(temp_eco)
             config = {
                 CONF_ATTRS: {
                     CFT_TEMP_H: cft_high,
@@ -798,11 +889,12 @@ class HeatzyPiloteProV1(HeatzyThermostat):
         if (temp_eco := kwargs.get(ATTR_TARGET_TEMP_LOW)) and (
             temp_cft := kwargs.get(ATTR_TARGET_TEMP_HIGH)
         ):
+            self._check_setpoints(temp_eco, temp_cft)
             config = {
                 CONF_ATTRS: {
                     # Setpoints are in tenths of a degree: keep the 0.5 °C step.
-                    CONF_CFT_TEMP: round(temp_cft * 10),
-                    CONF_ECO_TEMP: round(temp_eco * 10),
+                    CONF_CFT_TEMP: math.floor(temp_cft * 10 + 0.5),
+                    CONF_ECO_TEMP: math.floor(temp_eco * 10 + 0.5),
                 }
             }
             await self._handle_action(config)

@@ -23,6 +23,8 @@ from homeassistant.components.climate import (
     ATTR_CURRENT_TEMPERATURE,
     ATTR_HVAC_ACTION,
     ATTR_HVAC_MODE,
+    ATTR_MAX_TEMP,
+    ATTR_MIN_TEMP,
     ATTR_PRESET_MODE,
     ATTR_TARGET_TEMP_HIGH,
     ATTR_TARGET_TEMP_LOW,
@@ -40,6 +42,7 @@ from homeassistant.components.number import ATTR_VALUE, SERVICE_SET_VALUE
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, CONF_DELAY, Platform
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ServiceValidationError
 
 
 @pytest.mark.parametrize(
@@ -370,7 +373,7 @@ async def test_set_temperature(
         {
             ATTR_ENTITY_ID: entity_id,
             ATTR_TARGET_TEMP_LOW: 10,
-            ATTR_TARGET_TEMP_HIGH: 10,
+            ATTR_TARGET_TEMP_HIGH: 15,
         },
     )
     assert len(service_calls) == 1
@@ -383,10 +386,18 @@ async def test_set_temperature(
     ("entity_id", "did", "attrs", "low", "high"),
     [
         (
-            # Above 25.5 °C the high byte must be set, and reset below it.
+            # Wi-Fi Glow: tenths = H * 256 + L.
             "climate.test_glow",
             "WRXYsodT9jmamVfRV8WFxy",
             {"cft_tempH": 1, "cft_tempL": 9, "eco_tempH": 0, "eco_tempL": 175},
+            17.5,
+            26.5,
+        ),
+        (
+            # Glow BLU (Heatzy codec): above 25.5 °C, tenths = H * 100 + L.
+            "climate.test_glow_blu",
+            "GlowBluSimpleBle0000001",
+            {"cft_tempH": 1, "cft_tempL": 165, "eco_tempH": 0, "eco_tempL": 175},
             17.5,
             26.5,
         ),
@@ -799,3 +810,132 @@ async def test_new_module_added_without_reload(
     await hass.async_block_till_done()
 
     assert hass.states.get("climate.new_module") is not None
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "low", "high", "key"),
+    [
+        ("climate.test_glow_blu", 12, 14, "comfort_out_of_range"),
+        ("climate.test_glow_blu", 20, 22, "eco_out_of_range"),
+        ("climate.test_pilote_pro", 12, 14.5, "comfort_out_of_range"),
+        ("climate.test_pilote_pro", 19.5, 22, "eco_out_of_range"),
+    ],
+)
+async def test_set_temperature_out_of_range(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    HeatzyClient: AsyncMock,
+    entity_id: str,
+    low: float,
+    high: float,
+    key: str,
+):
+    """Setpoints outside the device range are refused without any command."""
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    HeatzyClient.websocket.async_control_device.reset_mock()
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            CLIM_DOMAIN,
+            SERVICE_SET_TEMPERATURE,
+            {
+                ATTR_ENTITY_ID: entity_id,
+                ATTR_TARGET_TEMP_LOW: low,
+                ATTR_TARGET_TEMP_HIGH: high,
+            },
+            blocking=True,
+        )
+    assert err.value.translation_key == key
+    HeatzyClient.websocket.async_control_device.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "did", "attrs", "current", "high", "min_temp", "max_temp"),
+    [
+        (
+            # Glow BLU (Heatzy codec): tenths = H * 100 + L.
+            "climate.test_glow_blu",
+            "GlowBluSimpleBle0000001",
+            {"cur_tempH": 1, "cur_tempL": 160, "cft_tempH": 1, "cft_tempL": 180},
+            26.0,
+            28.0,
+            7,
+            30,
+        ),
+        (
+            # Wi-Fi Glow keeps tenths = H * 256 + L and the room temperature in L.
+            "climate.test_glow",
+            "WRXYsodT9jmamVfRV8WFxy",
+            {"cur_tempH": 0, "cur_tempL": 196, "cft_tempH": 1, "cft_tempL": 9},
+            19.6,
+            26.5,
+            7,
+            35,
+        ),
+    ],
+)
+async def test_glow_temperatures_above_25_5(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    HeatzyClient: AsyncMock,
+    entity_id: str,
+    did: str,
+    attrs: dict[str, int],
+    current: float,
+    high: float,
+    min_temp: float,
+    max_temp: float,
+):
+    """The two temperature bytes are joined per Glow generation."""
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = config_entry.runtime_data
+
+    data = copy.deepcopy(coordinator.data)
+    data[did]["attrs"].update(attrs)
+    coordinator.async_set_updated_data(data)
+    await hass.async_block_till_done()
+
+    state = hass.states.get(entity_id)
+    assert state.attributes[ATTR_CURRENT_TEMPERATURE] == current
+    assert state.attributes[ATTR_TARGET_TEMP_HIGH] == high
+    assert state.attributes[ATTR_MIN_TEMP] == min_temp
+    assert state.attributes[ATTR_MAX_TEMP] == max_temp
+
+
+async def test_glow_blu_set_temperature_in_away(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    HeatzyClient: AsyncMock,
+):
+    """In away, the frost value shown is not sent back as a setpoint."""
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = config_entry.runtime_data
+
+    data = copy.deepcopy(coordinator.data)
+    data["GlowBluSimpleBle0000001"]["attrs"].update(cur_mode=2, derog_mode=0)
+    coordinator.async_set_updated_data(data)
+    await hass.async_block_till_done()
+    state = hass.states.get("climate.test_glow_blu")
+    assert state.attributes[ATTR_PRESET_MODE] == PRESET_AWAY
+    assert state.attributes[ATTR_TARGET_TEMP_LOW] == 7.0
+
+    await hass.services.async_call(
+        CLIM_DOMAIN,
+        SERVICE_SET_TEMPERATURE,
+        {
+            ATTR_ENTITY_ID: "climate.test_glow_blu",
+            ATTR_TARGET_TEMP_LOW: 7,
+            ATTR_TARGET_TEMP_HIGH: 21,
+        },
+        blocking=True,
+    )
+    HeatzyClient.websocket.async_control_device.assert_awaited_with(
+        "GlowBluSimpleBle0000001",
+        {"attrs": {"cft_tempH": 0, "cft_tempL": 210, "eco_tempH": 0, "eco_tempL": 160}},
+    )
