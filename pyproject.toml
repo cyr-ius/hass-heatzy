@@ -1,6 +1,6 @@
 [project]
 name = "hass-heatzy"
-version = "6.8.0-beta2"
+version = "6.8.0-beta3"
 description = "Heatzy integration for Home Assistant"
 readme = "README.md"
 license = { file = "LICENSE" }
